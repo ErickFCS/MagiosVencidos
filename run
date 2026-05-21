@@ -1,0 +1,3 @@
+#!/bin/bash
+
+gcc *.c oponente.o -o batalla_naval -std=c99 -Wall -Wconversion -Werror -lm \ && \ ./batalla_naval
