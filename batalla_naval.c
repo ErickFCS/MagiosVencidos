@@ -85,6 +85,11 @@ typedef struct juego {
   oponente_t *oponente;
 } juego_t;
 
+/*
+ * pre condiciones: -
+ * post condiciones: Imprime el mensaje adicional y un mensaje específico según el código de error,
+ * y devuelve el código de error recibido.
+ */
 int tirar_error(int codigo_error, const char *mensaje_adicional) {
   printf("\n%s\n", mensaje_adicional);
 
@@ -120,10 +125,18 @@ int tirar_error(int codigo_error, const char *mensaje_adicional) {
   return codigo_error;
 }
 
+/*
+ * Pre condiciones: -
+ * Post condiciones: Devuelve true si la dirección recibida es válida (N, S, E, O), y false en caso contrario.
+ */
 bool direccion_es_valida(char direccion) {
   return direccion == NORTE || direccion == SUR || direccion == ESTE || direccion == OESTE;
 }
 
+/*
+ * Pre condiciones: La coordenada inicial debe ser válida, la dirección debe ser válida, y la cantidad de movimientos debe ser un número positivo.
+ * Post condiciones: Devuelve la coordenada resultante de moverse desde la coordenada inicial en la dirección indicada por la cantidad de movimientos especificada.
+ */
 coordenada_t coordenada_hacia_direccion(coordenada_t coordenada_inicial, char direccion, int cantidad_de_movimientos) {
   coordenada_t coordenada_resultante = coordenada_inicial;
 
@@ -145,11 +158,19 @@ coordenada_t coordenada_hacia_direccion(coordenada_t coordenada_inicial, char di
   return coordenada_resultante;
 }
 
+/*
+ * Pre condiciones: -
+ * Post condiciones: Devuelve true si la coordenada recibida tiene fila y columna entre 0 y 9 (inclusive), y false en caso contrario.
+ */
 bool coordenada_es_valida(coordenada_t coordenada) {
   return coordenada.fila >= COORD_MIN_INTERNAL && coordenada.fila <= COORD_MAX_INTERNAL &&
          coordenada.columna >= COORD_MIN_INTERNAL && coordenada.columna <= COORD_MAX_INTERNAL;
 }
 
+/*
+ * Pre condiciones: El vector dinámico debe estar correctamente inicializado.
+ * Post condiciones: Devuelve true si la coordenada se encuentra en el vector dinámico, y false en caso contrario.
+ */
 bool coordenada_esta_en_vector_dinamico(vector_dinamico_coordenada_t vector_dinamico, coordenada_t coordenada) {
   int posicion_actual = 0;
   bool esta_en_vector = false;
@@ -164,6 +185,10 @@ bool coordenada_esta_en_vector_dinamico(vector_dinamico_coordenada_t vector_dina
   return esta_en_vector;
 }
 
+/*
+ * Pre condiciones: El barco debe tener sus posiciones correctamente inicializadas.
+ * Post condiciones: Devuelve true si la coordenada se encuentra entre las posiciones del barco, y false en caso contrario.
+ */
 bool coordenada_esta_en_barco(coordenada_t coordenada, barco_t barco) {
   int posicion_actual = 0;
   bool esta_en_barco = false;
@@ -178,6 +203,10 @@ bool coordenada_esta_en_barco(coordenada_t coordenada, barco_t barco) {
   return esta_en_barco;
 }
 
+/*
+ * Pre condiciones: El arreglo de barcos debe tener sus posiciones correctamente inicializadas.
+ * Post condiciones: Devuelve el índice del barco que contiene la coordenada recibida, o NO_ENCONTRADO si ningún barco la contiene.
+ */
 int indice_barco_con_coordenada(coordenada_t coordenada, barco_t barcos[CANT_BARCOS]) {
   int barco_actual = 0;
   bool esta_en_alguno = false;
@@ -197,6 +226,10 @@ int indice_barco_con_coordenada(coordenada_t coordenada, barco_t barcos[CANT_BAR
   return barco_actual;
 }
 
+/*
+ * Pre condiciones: El barco debe tener sus posiciones correctamente inicializadas, y el vector dinámico debe contener las coordenadas de los disparos recibidos.
+ * Post condiciones: Devuelve true si todas las posiciones del barco se encuentran entre los disparos recibidos, y false en caso contrario.
+ */
 bool barco_esta_hundido(barco_t barco, vector_dinamico_coordenada_t disparos_recibidos) {
   int posicion_actual = 0;
   bool esta_hundido = true;
@@ -211,12 +244,22 @@ bool barco_esta_hundido(barco_t barco, vector_dinamico_coordenada_t disparos_rec
   return esta_hundido;
 }
 
+/*
+ * Pre condiciones: La coordenada inicial debe ser válida, la dirección debe ser válida, y el largo del barco debe ser un número positivo.
+ * Post condiciones: Devuelve true si tanto la coordenada inicial como la coordenada final (calculada a partir de la coordenada inicial,
+ * la dirección y el largo) son válidas, y false en caso contrario. Esto implica que el barco se encuentra completamente dentro de los límites del tablero.
+ */
 bool coordenadas_de_barco_son_validas(coordenada_t coordenada_inicial, int largo, char direccion) {
   coordenada_t coordenada_final = coordenada_hacia_direccion(coordenada_inicial, direccion, largo - 1);
 
   return coordenada_es_valida(coordenada_inicial) && coordenada_es_valida(coordenada_final);
 }
 
+/*
+ * Pre condiciones: El barco debe tener su primera posición correctamente inicializada, y la dirección debe ser válida.
+ * Post condiciones: Completa el arreglo de posiciones del barco a partir de su primera posición y la dirección, asignando memoria dinámica para el arreglo de posiciones.
+ * Devuelve NO_ERR si se completó correctamente, o un código de error específico en caso contrario.
+ */
 int completar_posicion_barco_mediante_direccion(barco_t *barco, char direccion) {
   unsigned long largo = (unsigned long)barco->largo;
 
@@ -235,6 +278,10 @@ int completar_posicion_barco_mediante_direccion(barco_t *barco, char direccion) 
   return NO_ERR;
 }
 
+/*
+ * Pre condiciones: El archivo debe estar abierto en modo lectura, el barco debe tener su primera posición correctamente inicializada, y la dirección debe ser válida.
+ * Post condiciones: Lee una línea del archivo de barcos y completa la información del barco leído. Devuelve NO_ERR si se leyó correctamente, o un código de error específico en caso contrario.
+ */
 int leer_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_leido, char *direccion_leida) {
   int elementos_obtenidos = fscanf(archivo_barcos,
                                    PATRON_BARCO_EN_ARCHIVO,
@@ -254,6 +301,11 @@ int leer_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_leido, char *
   return NO_ERR;
 }
 
+/*
+ * Pre condiciones: El archivo debe estar abierto en modo lectura.
+ * Post condiciones: Lee una línea del archivo de barcos, completa la información del barco leído, y asigna memoria dinámica para el arreglo de posiciones del barco.
+ * Devuelve NO_ERR si se leyó correctamente, o un código de error específico en caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
+ */
 int cargar_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_leido) {
   barco_leido->posiciones = malloc(sizeof(coordenada_t));
 
@@ -289,6 +341,11 @@ int cargar_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_leido) {
   return NO_ERR;
 }
 
+/*
+ * Pre condiciones: El archivo debe existir y estar en el formato correcto, y el arreglo de barcos debe estar declarado.
+ * Post condiciones: Lee el archivo de barcos, completa la información de cada barco, y asigna memoria dinámica para el arreglo de posiciones de cada barco. Devuelve
+ * NO_ERR si se cargó correctamente, o un código de error específico en caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
+ */
 int cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t barcos_jugador[CANT_BARCOS]) {
   FILE *archivo_barcos = fopen(ruta_archivo_barcos, "r");
   if (archivo_barcos == NULL) {
@@ -319,11 +376,20 @@ int cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t barcos_jugado
   return NO_ERR;
 }
 
-int inicializar_verctor_dinamico_coordenada_t(vector_dinamico_coordenada_t *vector_dinamico) {
+/*
+ * Pre condiciones: El vector dinámico debe ser declarado pero no inicializado.
+ * Post condiciones: Inicializa el vector dinámico asignando NULL a su puntero de elementos y 0 a su cantidad de elementos.
+ */
+void inicializar_verctor_dinamico_coordenada_t(vector_dinamico_coordenada_t *vector_dinamico) {
   vector_dinamico->elementos = NULL;
   vector_dinamico->cantidad_elementos = 0;
 }
 
+/*
+ * Pre condiciones: El arreglo de barcos fuente debe estar declarado y contener la todos sus valores correctamente inicializados,
+ * y el arreglo de barcos destino debe estar declarado pero no inicializado.
+ * Post condiciones: Copia la información de los barcos fuente al arreglo de barcos destino.
+ */
 void copiar_barcos(barco_t barcos_fuente[CANT_BARCOS], barco_t barcos_destino[CANT_BARCOS]) {
   for (int i = 0; i < CANT_BARCOS; i++) {
     barcos_destino[i] = barcos_fuente[i];
@@ -347,6 +413,12 @@ jugador_t *jugador_crear(barco_t barcos_jugador[CANT_BARCOS]) {
   return jugador;
 }
 
+/*
+ * Pre condiciones: Jugador debe estar previamente creado con `jugador_crear`.
+ * La coordenada recibida debe ser válida.
+ * Post condiciones: Registra el disparo recibido por el jugador, agregando la coordenada del disparo al vector dinámico de disparos recibidos del jugador.
+ * Devuelve NO_ERR si se registró correctamente, o un código de error específico en caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
+ */
 int registrar_disparo_recibido(jugador_t *jugador, coordenada_t disparo) {
   unsigned long nueva_cantidad_elementos = (unsigned long)(jugador->disparos_recibidos.cantidad_elementos + 1);
   coordenada_t *nuevos_disparos_recibidos = realloc(jugador->disparos_recibidos.elementos,
