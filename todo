@@ -1,0 +1,2 @@
+ cargar_linea_archivo_barcos
+  the allocation can be done after the checks, so, we can avoid freeing
