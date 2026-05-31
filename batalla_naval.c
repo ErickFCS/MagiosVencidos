@@ -20,8 +20,9 @@
 const int TABLERO_TAM = 10;
 const int TABLERO_FILAS = TABLERO_TAM;
 const int TABLERO_COLUMNAS = TABLERO_TAM;
-const int COORD_MIN_INTERNAL = 1;
-const int COORD_MAX_INTERNAL = TABLERO_TAM;
+const int COORD_MIN_INTERNAL = 0;
+const int COORD_MAX_INTERNAL = (TABLERO_TAM - 1);
+const int OFFSET_COORD_INTERACCION_USUARIO = 1;
 
 // TODO falta revisar si el largo de los barcos y la cantidad de barcos por largo son correctos
 const int LARGO_BARCO_LARGO_5 = 5;
@@ -98,6 +99,23 @@ const char *MENSAJE_TABLERO_FIN_DE_TABLERO_OPONENTE = "\n";
 const char *MENSAJE_TABLERO_LATERAL_OPONENTE = "%d ";
 const char *MENSAJE_TABLERO_LATERAL_OPONENTE_ESPACIO = " ";
 const char *MENSAJE_TABLERO_TOPE_OPONENTE = "Tablero del oponente:\n    1  2  3  4  5  6  7  8  9 10\n";
+
+const char *MENSAJE_RESULTADO_DISPARO_JUGADOR =
+    ANSI_VERDE "  [>] REPORTE DE ARTILLERÍA ALIADA: " ANSI_BLANCO "Impacto en sector " ANSI_CYAN "(%d;%d)" ANSI_BLANCO
+               " - Evaluación: " ANSI_AMARILLO "%c\n" ANSI_RESET;
+
+const char *MENSAJE_RESULTADO_DISPARO_OPONENTE =
+    ANSI_ROJO "  [!] ALERTA DE FUEGO ENEMIGO:      " ANSI_BLANCO "Impacto en sector " ANSI_CYAN "(%d;%d)" ANSI_BLANCO
+              " - Evaluación: " ANSI_AMARILLO "%c\n" ANSI_RESET;
+
+const char *MENSAJE_FIN_JUEGO_GANADOR_JUGADOR = ANSI_VERDE
+    "=============================================================================================="
+    "\n" ANSI_RESET ANSI_VERDE "                             🎉 ¡VICTORIA NAVAL ALCANZADA! 🎉\n" ANSI_RESET ANSI_VERDE
+    "==============================================================================================\n" ANSI_RESET;
+const char *MENSAJE_FIN_JUEGO_GANADOR_OPONENTE = ANSI_ROJO
+    "=============================================================================================="
+    "\n" ANSI_RESET ANSI_ROJO "                             💀 DERROTA NAVAL INMINENTE 💀\n" ANSI_RESET ANSI_ROJO
+    "==============================================================================================\n" ANSI_RESET;
 
 const int INDICE_DE_ARG_ARCHIVO_BARCOS = 1;
 const int INDICE_DE_ARG_ARCHIVO_REPORTE = 2;
@@ -432,6 +450,9 @@ codigo_error_t leer_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_le
     return tirar_error(ERR_FORMATO_ELEMENTOS, "segundo return de leer_linea_archivo_barcos");
   }
 
+  barco_leido->posiciones[0].fila -= OFFSET_COORD_INTERACCION_USUARIO;
+  barco_leido->posiciones[0].columna -= OFFSET_COORD_INTERACCION_USUARIO;
+
   return NO_ERR;
 }
 
@@ -687,6 +708,9 @@ codigo_error_t leer_coordenada_desde_entrada(coordenada_t *coordenada_leida) {
     return tirar_error(ERR_FORMATO_ELEMENTOS, "primer return de lectura_coordenada_desde_entrada");
   }
 
+  coordenada_leida->fila -= OFFSET_COORD_INTERACCION_USUARIO;
+  coordenada_leida->columna -= OFFSET_COORD_INTERACCION_USUARIO;
+
   return NO_ERR;
 }
 
@@ -768,14 +792,14 @@ void mostrar_bienvenida() { printf("%s", MENSAJE_BIENVENIDA); }
 void mostrar_tablero_jugador(juego_t *juego) {
   printf("%s", MENSAJE_TABLERO_TOPE_JUGADOR);
 
-  for (int fila = 1; fila <= TABLERO_FILAS; fila++) {
+  for (int fila = COORD_MIN_INTERNAL; fila <= COORD_MAX_INTERNAL; fila++) {
 
-    if (fila < 10) {
+    if (fila + OFFSET_COORD_INTERACCION_USUARIO < 10) {
       printf("%s", MENSAJE_TABLERO_LATERAL_JUGADOR_ESPACIO);
     }
-    printf(MENSAJE_TABLERO_LATERAL_JUGADOR, fila);
+    printf(MENSAJE_TABLERO_LATERAL_JUGADOR, fila + OFFSET_COORD_INTERACCION_USUARIO);
 
-    for (int columna = 1; columna <= TABLERO_COLUMNAS; columna++) {
+    for (int columna = COORD_MIN_INTERNAL; columna <= COORD_MAX_INTERNAL; columna++) {
       coordenada_t coordenada_actual = {fila, columna};
 
       int indice_barco = indice_de_barco_con_coordenada(coordenada_actual, juego->jugador->barcos);
@@ -812,14 +836,14 @@ void mostrar_tablero_jugador(juego_t *juego) {
 void mostrar_tablero_oponente(juego_t *juego) {
   printf("%s", MENSAJE_TABLERO_TOPE_OPONENTE);
 
-  for (int fila = 1; fila <= TABLERO_FILAS; fila++) {
+  for (int fila = COORD_MIN_INTERNAL; fila <= COORD_MAX_INTERNAL; fila++) {
 
-    if (fila < 10) {
+    if (fila + OFFSET_COORD_INTERACCION_USUARIO < 10) {
       printf("%s", MENSAJE_TABLERO_LATERAL_OPONENTE_ESPACIO);
     }
-    printf(MENSAJE_TABLERO_LATERAL_OPONENTE, fila);
+    printf(MENSAJE_TABLERO_LATERAL_OPONENTE, fila + OFFSET_COORD_INTERACCION_USUARIO);
 
-    for (int columna = 1; columna <= TABLERO_COLUMNAS; columna++) {
+    for (int columna = COORD_MIN_INTERNAL; columna <= COORD_MAX_INTERNAL; columna++) {
       coordenada_t coordenada_actual = {fila, columna};
       int indice_disparo =
           indice_de_coordenada_en_disparo_y_resultado(juego->jugador->disparos_realizados, coordenada_actual);
@@ -893,7 +917,9 @@ codigo_error_t turno_jugador(juego_t *juego) {
     juego->reporte->balas_aliadas_acertadas++;
     break;
   }
-  printf("Resultado del disparo: %c\n", resultado_disparo);
+
+  printf(MENSAJE_RESULTADO_DISPARO_JUGADOR, disparo.fila + OFFSET_COORD_INTERACCION_USUARIO,
+         disparo.columna + OFFSET_COORD_INTERACCION_USUARIO, resultado_disparo);
 
   return NO_ERR;
 }
@@ -927,7 +953,9 @@ codigo_error_t turno_oponente(juego_t *juego) {
     juego->reporte->balas_enemigas_acertadas++;
     break;
   }
-  printf("El oponente disparó a (%d, %d) y el resultado fue: %c\n", disparo.fila, disparo.columna, resultado_disparo);
+
+  printf(MENSAJE_RESULTADO_DISPARO_OPONENTE, disparo.fila + OFFSET_COORD_INTERACCION_USUARIO,
+         disparo.columna + OFFSET_COORD_INTERACCION_USUARIO, resultado_disparo);
 
   return NO_ERR;
 }
@@ -976,7 +1004,31 @@ codigo_error_t iniciar_juego(juego_t *juego) {
     }
   }
 
-  return tirar_error(ultimo_error, "return de iniciar_juego");
+  if (ultimo_error != NO_ERR) {
+    return tirar_error(ultimo_error, "primer return de iniciar_juego");
+  }
+
+  return NO_ERR;
+}
+
+void mostrar_reporte_final(juego_t *juego) {
+  printf(FORMATO_PRINT_REPORTE, juego->reporte->balas_aliadas_acertadas, juego->reporte->balas_aliadas_erradas,
+         juego->reporte->balas_enemigas_acertadas, juego->reporte->balas_enemigas_erradas,
+         juego->reporte->barcos_enemigos_hundidos, juego->reporte->barcos_aliados_sobrevivientes);
+}
+
+void mostrar_mensaje_final(juego_t *juego) {
+  int estado_final = estado_actual_del_juego(juego);
+
+  switch (estado_final) {
+  case GANO_EL_JUGADOR:
+    printf("%s", MENSAJE_FIN_JUEGO_GANADOR_JUGADOR);
+    break;
+
+  case GANO_EL_OPONENTE:
+    printf("%s", MENSAJE_FIN_JUEGO_GANADOR_OPONENTE);
+    break;
+  }
 }
 
 /*
@@ -1026,6 +1078,9 @@ int main(int argc, char *argv[]) {
     destruir_juego(&juego);
     return tirar_error(error_iniciar_juego, "primer return de main");
   }
+
+  mostrar_reporte_final(&juego);
+  mostrar_mensaje_final(&juego);
 
   codigo_error_t error_creacion_reporte = crear_reporte(&juego, RUTA_ARCHIVO_REPORTE);
   if (error_creacion_reporte != NO_ERR) {
