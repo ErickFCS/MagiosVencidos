@@ -1,0 +1,5 @@
+#!/bin/bash
+
+gcc -g *.c oponente.o -o batalla_naval -std=c99 -Wall -Wconversion -lm \
+  && \
+  ./batalla_naval ./mis_barcos.csv ./reporte.csv

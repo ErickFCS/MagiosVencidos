@@ -1,0 +1,3 @@
+#!/bin/bash
+
+gdb --tui --args ./batalla_naval ./mis_barcos.csv ./reporte.csv
