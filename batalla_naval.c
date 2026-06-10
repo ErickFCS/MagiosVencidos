@@ -24,17 +24,17 @@ const int COORD_MIN_INTERNAL = 0;
 const int COORD_MAX_INTERNAL = (TABLERO_TAM - 1);
 const int OFFSET_COORD_INTERACCION_USUARIO = 1;
 
-// TODO falta revisar si el largo de los barcos y la cantidad de barcos por largo son correctos
-const int LARGO_BARCO_LARGO_5 = 5;
-const int LARGO_BARCO_LARGO_4 = 4;
-const int LARGO_BARCO_LARGO_3 = 3;
-const int LARGO_BARCO_LARGO_2 = 2;
+enum largo_barcos {
+  LARGO_BARCO_LARGO_5 = 5,
+  LARGO_BARCO_LARGO_4 = 4,
+  LARGO_BARCO_LARGO_3 = 3,
+  LARGO_BARCO_LARGO_2 = 2,
+};
 
 const int CANT_BARCOS_LARGO_5 = 1;
 const int CANT_BARCOS_LARGO_4 = 1;
 const int CANT_BARCOS_LARGO_3 = 2;
 const int CANT_BARCOS_LARGO_2 = 1;
-// END TODO
 
 const int INDICE_NO_ENCONTRADO = -1;
 
@@ -138,9 +138,15 @@ typedef enum {
   ERR_FORMATO_EOF = -5,
   ERR_FORMATO_ELEMENTOS = -6,
   ERR_VALIDACION = -7,
-  ERR_MEMORIA = -8,
-  ERR_COORDENADAS = -9,
-  ERR_REPETIDO = -10
+  ERR_VALIDACION_BARCOS_SE_PISAN = -16,
+  ERR_VALIDACION_LARGO_BARCO_INVALIDO = -15,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_5 = -8,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_4 = -9,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_3 = -10,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_2 = -11,
+  ERR_MEMORIA = -12,
+  ERR_COORDENADAS = -13,
+  ERR_REPETIDO = -14
 } codigo_error_t;
 
 typedef struct disparo_y_resultado {
@@ -409,6 +415,88 @@ bool coordenadas_de_barco_son_validas(coordenada_t coordenada_inicial, int largo
 }
 
 /*
+ * Pre condiciones: El barco nuevo debe tener sus posiciones correctamente inicializadas, y el arreglo de barcos
+ * debe contener las posiciones de los barcos ya cargados.
+ * Post condiciones: Devuelve true si el barco nuevo choca (es decir, comparte al menos una coordenada) con alguno de
+ * los barcos existentes, y false en caso contrario.
+ */
+bool nuevo_barco_choca_con_barcos_existentes(barco_t nuevo_barco, barco_t barcos[CANT_BARCOS], int tope_barcos) {
+  bool choca = false;
+  int indice_barco_actual = 0;
+
+  while (!choca && indice_barco_actual < tope_barcos) {
+    barco_t barco_actual = barcos[indice_barco_actual];
+    int posicion_actual_barco = 0;
+
+    while (!choca && posicion_actual_barco < barco_actual.largo) {
+      if (coordenada_esta_en_barco(barco_actual.posiciones[posicion_actual_barco], nuevo_barco)) {
+        choca = true;
+      }
+
+      posicion_actual_barco++;
+    }
+
+    indice_barco_actual++;
+  }
+
+  return choca;
+}
+
+/*
+ * Pre condiciones: El barco debe tener su largo correctamente inicializado, y la flota debe tener la cantidad de barcos
+ * por largo correctamente inicializada.
+ * Post condiciones: Agrega el barco a la flota incrementando la cantidad de barcos del largo correspondiente. Devuelve
+ * NO_ERR si se agregó correctamente, o un código de error específico en caso contrario. En caso de error, la flota
+ * permanece sin cambios.
+ */
+codigo_error_t agregar_barco_a_flota(barco_t *nuevo_barco, flota_t *flota) {
+  switch (nuevo_barco->largo) {
+  case LARGO_BARCO_LARGO_5:
+
+    if (flota->cant_barcos_largo_5 >= CANT_BARCOS_LARGO_5) {
+      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_5, "primer return de agregar_barco_a_flota");
+    }
+
+    flota->cant_barcos_largo_5++;
+
+    return NO_ERR;
+
+  case LARGO_BARCO_LARGO_4:
+
+    if (flota->cant_barcos_largo_4 >= CANT_BARCOS_LARGO_4) {
+      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_4, "tercer return de agregar_barco_a_flota");
+    }
+
+    flota->cant_barcos_largo_4++;
+
+    return NO_ERR;
+
+  case LARGO_BARCO_LARGO_3:
+
+    if (flota->cant_barcos_largo_3 >= CANT_BARCOS_LARGO_3) {
+      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_3, "quinto return de agregar_barco_a_flota");
+    }
+
+    flota->cant_barcos_largo_3++;
+
+    return NO_ERR;
+
+  case LARGO_BARCO_LARGO_2:
+
+    if (flota->cant_barcos_largo_2 >= CANT_BARCOS_LARGO_2) {
+      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_2, "septimo return de agregar_barco_a_flota");
+    }
+
+    flota->cant_barcos_largo_2++;
+
+    return NO_ERR;
+
+  default:
+    return ERR_VALIDACION_LARGO_BARCO_INVALIDO;
+  }
+}
+
+/*
  * Pre condiciones: El barco debe tener su primera posición correctamente inicializada, y la dirección debe ser válida.
  * Post condiciones: Completa el arreglo de posiciones del barco a partir de su primera posición y la dirección,
  * asignando memoria dinámica para el arreglo de posiciones. Devuelve NO_ERR si se completó correctamente, o un código
@@ -498,10 +586,46 @@ codigo_error_t cargar_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_
 }
 
 /*
- * Pre condiciones: El archivo debe existir y estar en el formato correcto, y el arreglo de barcos debe estar declarado.
- * Post condiciones: Lee el archivo de barcos, completa la información de cada barco, y asigna memoria dinámica para el
- * arreglo de posiciones de cada barco. Devuelve NO_ERR si se cargó correctamente, o un código de error específico en
- * caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
+ * Pre condiciones: -
+ * Post condiciones: Inicializa la flota asignando 0 a la cantidad de barcos de cada largo.
+ */
+void inicializar_flota(flota_t *flota) {
+  flota->cant_barcos_largo_5 = 0;
+  flota->cant_barcos_largo_4 = 0;
+  flota->cant_barcos_largo_3 = 0;
+  flota->cant_barcos_largo_2 = 0;
+}
+
+/*
+ * Pre condiciones: El barco nuevo debe tener su información correctamente inicializada, el arreglo de barcos del
+ * jugador debe contener la información de los barcos ya cargados, el tope de barcos del jugador debe indicar la
+ * cantidad de barcos ya cargados, y la flota debe tener la cantidad de barcos por largo correctamente inicializada.
+ * Post condiciones: Agrega el barco nuevo al arreglo de barcos del jugador y a la flota. Devuelve NO_ERR si se agregó
+ * correctamente, o un código de error específico en caso contrario. En caso de error, el arreglo de barcos del
+ * jugador y la flota permanecen sin cambios.
+ */
+codigo_error_t agregar_barco(barco_t *nuevo_barco, barco_t barcos_jugador[CANT_BARCOS], int *tope_barcos_jugador,
+                             flota_t *flota) {
+  if (nuevo_barco_choca_con_barcos_existentes(*nuevo_barco, barcos_jugador, *tope_barcos_jugador)) {
+    return tirar_error(ERR_VALIDACION_BARCOS_SE_PISAN, "primer return de agregar_barco");
+  }
+
+  codigo_error_t error_agregar_a_flota = agregar_barco_a_flota(nuevo_barco, flota);
+  if (error_agregar_a_flota != NO_ERR) {
+    return tirar_error(error_agregar_a_flota, "segundo return de agregar_barco");
+  }
+
+  barcos_jugador[*tope_barcos_jugador] = *nuevo_barco;
+  (*tope_barcos_jugador)++;
+
+  return NO_ERR;
+}
+
+/*
+ * Pre condiciones: El archivo debe existir y estar en el formato correcto, y el arreglo de barcos debe estar
+ * declarado. Post condiciones: Lee el archivo de barcos, completa la información de cada barco, y asigna memoria
+ * dinámica para el arreglo de posiciones de cada barco. Devuelve NO_ERR si se cargó correctamente, o un código de
+ * error específico en caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
  */
 codigo_error_t cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t barcos_jugador[CANT_BARCOS]) {
   FILE *archivo_barcos = fopen(ruta_archivo_barcos, "r");
@@ -509,25 +633,30 @@ codigo_error_t cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t ba
     return tirar_error(ERR_ARCHIVO, "primer return de cargar_archivo_barcos");
   }
 
+  flota_t flota;
+  inicializar_flota(&flota);
   barco_t barco_leido;
   int elementos_obtenidos = 0;
-  codigo_error_t error_carga_linea = cargar_linea_archivo_barcos(archivo_barcos, &barco_leido);
+  codigo_error_t ultimo_error = NO_ERR;
 
-  while (error_carga_linea == NO_ERR && elementos_obtenidos < CANT_BARCOS) {
-    barcos_jugador[elementos_obtenidos] = barco_leido;
+  while (ultimo_error == NO_ERR && elementos_obtenidos < CANT_BARCOS) {
+    ultimo_error = cargar_linea_archivo_barcos(archivo_barcos, &barco_leido);
 
-    elementos_obtenidos++;
-
-    error_carga_linea = cargar_linea_archivo_barcos(archivo_barcos, &barco_leido);
+    if (ultimo_error == NO_ERR) {
+      ultimo_error = agregar_barco(&barco_leido, barcos_jugador, &elementos_obtenidos, &flota);
+      if (ultimo_error != NO_ERR) {
+        free(barco_leido.posiciones);
+      }
+    }
   }
 
   fclose(archivo_barcos);
 
-  if (error_carga_linea != NO_ERR && elementos_obtenidos != CANT_BARCOS) {
+  if (ultimo_error != NO_ERR && elementos_obtenidos != CANT_BARCOS) {
     for (int i = 0; i < elementos_obtenidos; i++) {
       free(barcos_jugador[i].posiciones);
     }
-    return tirar_error(error_carga_linea, "segundo return de cargar_archivo_barcos");
+    return tirar_error(ultimo_error, "segundo return de cargar_archivo_barcos");
   }
 
   return NO_ERR;
@@ -552,17 +681,6 @@ reporte_t *inicializar_reporte() {
 }
 
 /*
- * Pre condiciones: -
- * Post condiciones: Inicializa la flota asignando 0 a la cantidad de barcos de cada largo.
- */
-void inicializar_flota(flota_t *flota) {
-  flota->cant_barcos_largo_5 = 0;
-  flota->cant_barcos_largo_4 = 0;
-  flota->cant_barcos_largo_3 = 0;
-  flota->cant_barcos_largo_2 = 0;
-}
-
-/*
  * Pre condiciones: El vector dinámico debe ser declarado pero no inicializado.
  * Post condiciones: Inicializa el vector dinámico asignando NULL a su puntero de elementos y 0 a su cantidad de
  * elementos.
@@ -583,14 +701,39 @@ void inicializar_verctor_dinamico_coordenada_t(vector_dinamico_coordenada_t *vec
 }
 
 /*
- * Pre condiciones: El arreglo de barcos fuente debe estar declarado y contener la todos sus valores correctamente
- * inicializados, y el arreglo de barcos destino debe estar declarado pero no inicializado.
- * Post condiciones: Copia la información de los barcos fuente al arreglo de barcos destino.
+ * Pre condiciones: El arreglo de barcos fuente debe tener sus posiciones correctamente inicializadas.
+ * Post condiciones: Copia el arreglo de barcos fuente al arreglo de barcos destino, asignando memoria dinámica para
+ * el arreglo de posiciones de cada barco. Devuelve NO_ERR si se copió correctamente, o un código de error específico
+ * en caso contrario. En caso de error, libera cualquier memoria asignada antes de retornar.
  */
-void copiar_barcos(barco_t barcos_fuente[CANT_BARCOS], barco_t barcos_destino[CANT_BARCOS]) {
-  for (int i = 0; i < CANT_BARCOS; i++) {
-    barcos_destino[i] = barcos_fuente[i];
+codigo_error_t copiar_barcos(barco_t barcos_fuente[CANT_BARCOS], barco_t barcos_destino[CANT_BARCOS]) {
+  codigo_error_t ultimo_error = NO_ERR;
+  int indice_barco = 0;
+
+  while (ultimo_error == NO_ERR && indice_barco < CANT_BARCOS) {
+    barco_t barco_fuente = barcos_fuente[indice_barco];
+    barco_t barco_destino;
+
+    barco_destino.largo = barco_fuente.largo;
+    barco_destino.posiciones = malloc((unsigned long)barco_destino.largo * sizeof(coordenada_t));
+
+    if (barco_destino.posiciones == NULL) {
+      for (int i = 0; i < indice_barco; i++) {
+        free(barcos_destino[i].posiciones);
+      }
+      ultimo_error = ERR_MEMORIA;
+
+    } else {
+      for (int i = 0; i < barco_destino.largo; i++) {
+        barco_destino.posiciones[i] = barco_fuente.posiciones[i];
+      }
+
+      barcos_destino[indice_barco] = barco_destino;
+      indice_barco++;
+    }
   }
+
+  return ultimo_error;
 }
 
 /*
@@ -603,7 +746,12 @@ jugador_t *jugador_crear(barco_t barcos_jugador[CANT_BARCOS]) {
   jugador_t *jugador = malloc(sizeof(jugador_t));
   inicializar_verctor_dinamico_disparo_y_resultado_t(&jugador->disparos_realizados);
   inicializar_verctor_dinamico_coordenada_t(&jugador->disparos_recibidos);
-  copiar_barcos(barcos_jugador, jugador->barcos);
+
+  codigo_error_t error_al_copiar_barcos = copiar_barcos(barcos_jugador, jugador->barcos);
+  if (error_al_copiar_barcos != NO_ERR) {
+    free(jugador);
+    return NULL;
+  }
 
   return jugador;
 }
@@ -1011,12 +1159,23 @@ codigo_error_t iniciar_juego(juego_t *juego) {
   return NO_ERR;
 }
 
+/*
+ * Pre condiciones: Juego debe estar previamente creado con `juego_crear`.
+ * Post condiciones: Muestra el reporte final del juego, indicando la cantidad de balas aliadas acertadas, balas aliadas
+ * erradas, balas enemigas acertadas, balas enemigas erradas, barcos enemigos hundidos, y barcos aliados sobrevivientes.
+ */
 void mostrar_reporte_final(juego_t *juego) {
   printf(FORMATO_PRINT_REPORTE, juego->reporte->balas_aliadas_acertadas, juego->reporte->balas_aliadas_erradas,
          juego->reporte->balas_enemigas_acertadas, juego->reporte->balas_enemigas_erradas,
          juego->reporte->barcos_enemigos_hundidos, juego->reporte->barcos_aliados_sobrevivientes);
 }
 
+/*
+ * Pre condiciones: Juego debe estar previamente creado con `juego_crear`, y el juego debe haber terminado (cuando uno
+ * de los jugadores haya hundido todos los barcos del otro).
+ * Post condiciones: Muestra un mensaje indicando el resultado final del juego, que puede ser "¡Felicitaciones, has
+ * ganado!" si el jugador ganó, o "Lo siento, has perdido. ¡Mejor suerte la próxima vez!" si el oponente ganó.
+ */
 void mostrar_mensaje_final(juego_t *juego) {
   int estado_final = estado_actual_del_juego(juego);
 
@@ -1072,6 +1231,11 @@ int main(int argc, char *argv[]) {
   juego_t juego;
 
   crear_juego(&juego, barcos_jugador);
+
+  for (int indice_barco_jugador_original = 0; indice_barco_jugador_original < CANT_BARCOS;
+       indice_barco_jugador_original++) {
+    free(barcos_jugador[indice_barco_jugador_original].posiciones);
+  }
 
   codigo_error_t error_iniciar_juego = iniciar_juego(&juego);
   if (error_iniciar_juego != NO_ERR) {
