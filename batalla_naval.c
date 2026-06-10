@@ -82,10 +82,36 @@ const char *MENSAJE_DISPARO_ERR_REPETIDO =
     ANSI_AMARILLO "     [!] AVISO: " ANSI_BLANCO
                   "Ese sector ya fue bombardeado previamente. Reajuste la puntería, Comandante.\n" ANSI_RESET;
 
-const char *MENSAJE_USO =
-    ANSI_ROJO "                                  Error fatal de inicialización.\n" ANSI_RESET ANSI_BLANCO
-              "        Secuencia de arranque correcta: " ANSI_VERDE "./batalla_naval " ANSI_CYAN
-              "<archivo_barcos> <archivo_reporte>\n" ANSI_RESET;
+const char *MENSAJE_ERR_ARGS =
+    ANSI_ROJO "Error fatal de inicialización.\n" ANSI_RESET ANSI_BLANCO "Secuencia de arranque correcta: " ANSI_VERDE
+              "./batalla_naval " ANSI_CYAN "<archivo_barcos> <archivo_reporte>\n" ANSI_RESET;
+const char *const MENSAJE_ERR_ARCHIVO_BARCOS =
+    ANSI_ROJO "Error de Archivo:" ANSI_RESET " al abrir o leer el archivo de barcos.\n";
+const char *const MENSAJE_ERR_ARCHIVO_REPORTE =
+    ANSI_ROJO "Error de Archivo:" ANSI_RESET " al crear o escribir en el archivo de reporte.\n";
+const char *const MENSAJE_ERR_MEMORIA =
+    ANSI_ROJO "Error Fatal:" ANSI_RESET " de memoria. No se pudo asignar espacio.\n";
+const char *const MENSAJE_ERR_DESCONOCIDO = ANSI_ROJO "Error Crítico:" ANSI_RESET " código de error desconocido.\n";
+const char *const MENSAJE_ERR_FORMATO_DIRECCION =
+    ANSI_CYAN "Error de Formato:" ANSI_RESET " dirección del barco inválida en el archivo.\n";
+const char *const MENSAJE_ERR_FORMATO_ELEMENTOS =
+    ANSI_CYAN "Error de Formato:" ANSI_RESET " los elementos del barco no coinciden con la estructura esperada.\n";
+const char *const MENSAJE_ERR_FORMATO_EOF =
+    ANSI_CYAN "Error de Formato:" ANSI_RESET " se alcanzó el fin del archivo (EOF) antes de lo esperado.\n";
+const char *const MENSAJE_ERR_COORDENADAS =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " coordenadas del barco fuera de los límites del tablero.\n";
+const char *const MENSAJE_ERR_VALIDACION_BARCOS_SE_PISAN =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " los barcos se pisan o superponen entre sí.\n";
+const char *const MENSAJE_ERR_VALIDACION_LARGO_BARCO_INVALIDO =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " largo de barco inválido.\n";
+const char *const MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_2 =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " exceso de barcos de largo 2.\n";
+const char *const MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_3 =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " exceso de barcos de largo 3.\n";
+const char *const MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_4 =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " exceso de barcos de largo 4.\n";
+const char *const MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_5 =
+    ANSI_AMARILLO "Error de Validación:" ANSI_RESET " exceso de barcos de largo 5.\n";
 
 const char *FORMATO_CASILLA_JUGADOR = " %s";
 const char *MENSAJE_TABLERO_FIN_DE_LINEA_JUGADOR = "\n";
@@ -132,21 +158,20 @@ const int PRIMER_TURNO = TURNO_JUGADOR;
 
 typedef enum {
   NO_ERR = 0,
-  ERR_ARGS = -1,
-  ERR_ARCHIVO = -2,
-  ERR_FORMATO_DIR = -4,
-  ERR_FORMATO_EOF = -5,
+  ERR_ARCHIVO_BARCOS = -1,
+  ERR_ARCHIVO_REPORTE = -2,
+  ERR_ARGS = -3,
+  ERR_COORDENADAS = -4,
+  ERR_FORMATO_DIRECCION = -5,
   ERR_FORMATO_ELEMENTOS = -6,
-  ERR_VALIDACION = -7,
-  ERR_VALIDACION_BARCOS_SE_PISAN = -16,
-  ERR_VALIDACION_LARGO_BARCO_INVALIDO = -15,
-  ERR_VALIDACION_EXCESO_BARCOS_LARGO_5 = -8,
-  ERR_VALIDACION_EXCESO_BARCOS_LARGO_4 = -9,
-  ERR_VALIDACION_EXCESO_BARCOS_LARGO_3 = -10,
-  ERR_VALIDACION_EXCESO_BARCOS_LARGO_2 = -11,
-  ERR_MEMORIA = -12,
-  ERR_COORDENADAS = -13,
-  ERR_REPETIDO = -14
+  ERR_FORMATO_EOF = -7,
+  ERR_MEMORIA = -8,
+  ERR_VALIDACION_BARCOS_SE_PISAN = -9,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_2 = -10,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_3 = -11,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_4 = -12,
+  ERR_VALIDACION_EXCESO_BARCOS_LARGO_5 = -13,
+  ERR_VALIDACION_LARGO_BARCO_INVALIDO = -14,
 } codigo_error_t;
 
 typedef struct disparo_y_resultado {
@@ -193,44 +218,67 @@ typedef struct juego {
 } juego_t;
 
 /*
- * pre condiciones: -
- * post condiciones: Imprime el mensaje adicional y un mensaje específico según el código de error,
- * y devuelve el código de error recibido.
+ * Pre condiciones: Recibe un código de error específico.
+ * Post condiciones: Imprime un mensaje de error detallado correspondiente al código de error recibido, junto con el
+ * código de error. Devuelve el mismo código de error recibido como parámetro.
  */
-codigo_error_t tirar_error(codigo_error_t codigo_error, const char *mensaje_adicional) {
-  printf("\n%s\n", mensaje_adicional);
+codigo_error_t tirar_error(codigo_error_t codigo_error) {
+  if (codigo_error == NO_ERR) {
+    return NO_ERR;
+  }
+
+  const char *mensaje_a_imprimir = NULL;
 
   switch (codigo_error) {
+  case ERR_ARCHIVO_BARCOS:
+    mensaje_a_imprimir = MENSAJE_ERR_ARCHIVO_BARCOS;
+    break;
+  case ERR_ARCHIVO_REPORTE:
+    mensaje_a_imprimir = MENSAJE_ERR_ARCHIVO_REPORTE;
+    break;
   case ERR_ARGS:
-    printf("%s", MENSAJE_USO);
-    break;
-  case ERR_ARCHIVO:
-    printf("Error al abrir el archivo.\n");
-    break;
-  case ERR_FORMATO_DIR:
-    printf("Error en el formato de dirección del barco en el archivo.\n");
-    break;
-  case ERR_FORMATO_EOF:
-    printf("Error: se alcanzó el fin del archivo antes de lo esperado.\n");
-    break;
-  case ERR_FORMATO_ELEMENTOS:
-    printf("Error en el formato de los elementos del barco en el archivo.\n");
-    break;
-  case ERR_VALIDACION:
-    printf("Error de validación de datos.\n");
-    break;
-  case ERR_MEMORIA:
-    printf("Error de memoria.\n");
+    mensaje_a_imprimir = MENSAJE_ERR_ARGS;
     break;
   case ERR_COORDENADAS:
-    printf("Error: coordenadas del barco fuera de los límites del tablero.\n");
+    mensaje_a_imprimir = MENSAJE_ERR_COORDENADAS;
     break;
-  case ERR_REPETIDO:
-    printf("Error: coordenada de disparo repetida.\n");
+  case ERR_FORMATO_DIRECCION:
+    mensaje_a_imprimir = MENSAJE_ERR_FORMATO_DIRECCION;
+    break;
+  case ERR_FORMATO_ELEMENTOS:
+    mensaje_a_imprimir = MENSAJE_ERR_FORMATO_ELEMENTOS;
+    break;
+  case ERR_FORMATO_EOF:
+    mensaje_a_imprimir = MENSAJE_ERR_FORMATO_EOF;
+    break;
+  case ERR_MEMORIA:
+    mensaje_a_imprimir = MENSAJE_ERR_MEMORIA;
+    break;
+  case ERR_VALIDACION_BARCOS_SE_PISAN:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_BARCOS_SE_PISAN;
+    break;
+  case ERR_VALIDACION_EXCESO_BARCOS_LARGO_2:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_2;
+    break;
+  case ERR_VALIDACION_EXCESO_BARCOS_LARGO_3:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_3;
+    break;
+  case ERR_VALIDACION_EXCESO_BARCOS_LARGO_4:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_4;
+    break;
+  case ERR_VALIDACION_EXCESO_BARCOS_LARGO_5:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_EXCESO_BARCOS_LARGO_5;
+    break;
+  case ERR_VALIDACION_LARGO_BARCO_INVALIDO:
+    mensaje_a_imprimir = MENSAJE_ERR_VALIDACION_LARGO_BARCO_INVALIDO;
     break;
   default:
-    printf("Error desconocido. Código de error: %d\n", codigo_error);
+    mensaje_a_imprimir = MENSAJE_ERR_DESCONOCIDO;
+    break;
   }
+
+  printf("%s", mensaje_a_imprimir);
+  printf("Codigo de error: %d\n", codigo_error);
 
   return codigo_error;
 }
@@ -454,7 +502,7 @@ codigo_error_t agregar_barco_a_flota(barco_t *nuevo_barco, flota_t *flota) {
   case LARGO_BARCO_LARGO_5:
 
     if (flota->cant_barcos_largo_5 >= CANT_BARCOS_LARGO_5) {
-      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_5, "primer return de agregar_barco_a_flota");
+      return ERR_VALIDACION_EXCESO_BARCOS_LARGO_5;
     }
 
     flota->cant_barcos_largo_5++;
@@ -464,7 +512,7 @@ codigo_error_t agregar_barco_a_flota(barco_t *nuevo_barco, flota_t *flota) {
   case LARGO_BARCO_LARGO_4:
 
     if (flota->cant_barcos_largo_4 >= CANT_BARCOS_LARGO_4) {
-      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_4, "tercer return de agregar_barco_a_flota");
+      return ERR_VALIDACION_EXCESO_BARCOS_LARGO_4;
     }
 
     flota->cant_barcos_largo_4++;
@@ -474,7 +522,7 @@ codigo_error_t agregar_barco_a_flota(barco_t *nuevo_barco, flota_t *flota) {
   case LARGO_BARCO_LARGO_3:
 
     if (flota->cant_barcos_largo_3 >= CANT_BARCOS_LARGO_3) {
-      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_3, "quinto return de agregar_barco_a_flota");
+      return ERR_VALIDACION_EXCESO_BARCOS_LARGO_3;
     }
 
     flota->cant_barcos_largo_3++;
@@ -484,7 +532,7 @@ codigo_error_t agregar_barco_a_flota(barco_t *nuevo_barco, flota_t *flota) {
   case LARGO_BARCO_LARGO_2:
 
     if (flota->cant_barcos_largo_2 >= CANT_BARCOS_LARGO_2) {
-      return tirar_error(ERR_VALIDACION_EXCESO_BARCOS_LARGO_2, "septimo return de agregar_barco_a_flota");
+      return ERR_VALIDACION_EXCESO_BARCOS_LARGO_2;
     }
 
     flota->cant_barcos_largo_2++;
@@ -508,7 +556,7 @@ codigo_error_t completar_posicion_barco_mediante_direccion(barco_t *barco, char 
   coordenada_t *nuevas_posiciones = realloc(barco->posiciones, largo * sizeof(coordenada_t));
 
   if (nuevas_posiciones == NULL) {
-    return tirar_error(ERR_MEMORIA, "primer return de completar_posicion_barco_mediante_direccion");
+    return ERR_MEMORIA;
   }
 
   barco->posiciones = nuevas_posiciones;
@@ -531,11 +579,11 @@ codigo_error_t leer_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_le
                                    &barco_leido->posiciones[0].columna, direccion_leida, &barco_leido->largo);
 
   if (elementos_obtenidos == EOF) {
-    return tirar_error(ERR_FORMATO_EOF, "primer return de leer_linea_archivo_barcos");
+    return ERR_FORMATO_EOF;
   }
 
   if (elementos_obtenidos != 4) {
-    return tirar_error(ERR_FORMATO_ELEMENTOS, "segundo return de leer_linea_archivo_barcos");
+    return ERR_FORMATO_ELEMENTOS;
   }
 
   barco_leido->posiciones[0].fila -= OFFSET_COORD_INTERACCION_USUARIO;
@@ -554,7 +602,7 @@ codigo_error_t cargar_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_
   barco_leido->posiciones = malloc(sizeof(coordenada_t));
 
   if (barco_leido->posiciones == NULL) {
-    return tirar_error(ERR_MEMORIA, "primer return de cargar_linea_archivo_barcos");
+    return ERR_MEMORIA;
   }
 
   char direccion_leida = '\0';
@@ -563,23 +611,23 @@ codigo_error_t cargar_linea_archivo_barcos(FILE *archivo_barcos, barco_t *barco_
 
   if (error_lectura != NO_ERR) {
     free(barco_leido->posiciones);
-    return tirar_error(error_lectura, "segundo return de cargar_linea_archivo_barcos");
+    return error_lectura;
   }
 
   if (!direccion_es_valida(direccion_leida)) {
     free(barco_leido->posiciones);
-    return tirar_error(ERR_FORMATO_DIR, "tercer return de cargar_linea_archivo_barcos");
+    return ERR_FORMATO_DIRECCION;
   }
 
   if (!coordenadas_de_barco_son_validas(barco_leido->posiciones[0], barco_leido->largo, direccion_leida)) {
     free(barco_leido->posiciones);
-    return tirar_error(ERR_COORDENADAS, "cuarto return de cargar_linea_archivo_barcos");
+    return ERR_COORDENADAS;
   }
 
   codigo_error_t error_completar_posicion = completar_posicion_barco_mediante_direccion(barco_leido, direccion_leida);
   if (error_completar_posicion != NO_ERR) {
     free(barco_leido->posiciones);
-    return tirar_error(error_completar_posicion, "quinto return de cargar_linea_archivo_barcos");
+    return error_completar_posicion;
   }
 
   return NO_ERR;
@@ -607,12 +655,12 @@ void inicializar_flota(flota_t *flota) {
 codigo_error_t agregar_barco(barco_t *nuevo_barco, barco_t barcos_jugador[CANT_BARCOS], int *tope_barcos_jugador,
                              flota_t *flota) {
   if (nuevo_barco_choca_con_barcos_existentes(*nuevo_barco, barcos_jugador, *tope_barcos_jugador)) {
-    return tirar_error(ERR_VALIDACION_BARCOS_SE_PISAN, "primer return de agregar_barco");
+    return ERR_VALIDACION_BARCOS_SE_PISAN;
   }
 
   codigo_error_t error_agregar_a_flota = agregar_barco_a_flota(nuevo_barco, flota);
   if (error_agregar_a_flota != NO_ERR) {
-    return tirar_error(error_agregar_a_flota, "segundo return de agregar_barco");
+    return error_agregar_a_flota;
   }
 
   barcos_jugador[*tope_barcos_jugador] = *nuevo_barco;
@@ -630,7 +678,7 @@ codigo_error_t agregar_barco(barco_t *nuevo_barco, barco_t barcos_jugador[CANT_B
 codigo_error_t cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t barcos_jugador[CANT_BARCOS]) {
   FILE *archivo_barcos = fopen(ruta_archivo_barcos, "r");
   if (archivo_barcos == NULL) {
-    return tirar_error(ERR_ARCHIVO, "primer return de cargar_archivo_barcos");
+    return ERR_ARCHIVO_BARCOS;
   }
 
   flota_t flota;
@@ -656,7 +704,7 @@ codigo_error_t cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t ba
     for (int i = 0; i < elementos_obtenidos; i++) {
       free(barcos_jugador[i].posiciones);
     }
-    return tirar_error(ultimo_error, "segundo return de cargar_archivo_barcos");
+    return ultimo_error;
   }
 
   return NO_ERR;
@@ -670,6 +718,9 @@ codigo_error_t cargar_archivo_barcos(const char *ruta_archivo_barcos, barco_t ba
  */
 reporte_t *inicializar_reporte() {
   reporte_t *reporte = malloc(sizeof(reporte_t));
+  if (reporte == NULL) {
+    return NULL;
+  }
   reporte->balas_aliadas_acertadas = 0;
   reporte->balas_aliadas_erradas = 0;
   reporte->balas_enemigas_acertadas = 0;
@@ -741,6 +792,8 @@ codigo_error_t copiar_barcos(barco_t barcos_fuente[CANT_BARCOS], barco_t barcos_
  * leidos anteriormente del archivo), todas las posiciones de barcos_jugador
  * deben ser validas.
  * Post condiciones: Crea al jugador inicializando todos los campos del mismo.
+ * En caso de error, libera cualquier memoria asignada antes de retornar y retorna
+ * NULL.
  */
 jugador_t *jugador_crear(barco_t barcos_jugador[CANT_BARCOS]) {
   jugador_t *jugador = malloc(sizeof(jugador_t));
@@ -760,12 +813,28 @@ jugador_t *jugador_crear(barco_t barcos_jugador[CANT_BARCOS]) {
  * Pre condiciones: Recibe las posiciones de los barcos del jugador (que fueron
  * leidos anteriormente del archivo), todas las posiciones de barcos_jugador
  * deben ser validas.
- * Post condiciones: Crea al juego inicializando todos los campos del mismo.
+ * Post condiciones: Crea al oponente inicializando todos los campos del mismo.
+ * En caso de error, libera cualquier memoria asignada antes de retornar
+ * y retorna el codigo de error correspondiente.
  */
-void crear_juego(juego_t *juego, barco_t barcos_jugador[CANT_BARCOS]) {
+codigo_error_t crear_juego(juego_t *juego, barco_t barcos_jugador[CANT_BARCOS]) {
   juego->jugador = jugador_crear(barcos_jugador);
+  if (juego->jugador == NULL) {
+    return ERR_MEMORIA;
+  }
   juego->oponente = oponente_crear(barcos_jugador);
+  if (juego->oponente == NULL) {
+    free(juego->jugador);
+    return ERR_MEMORIA;
+  }
   juego->reporte = inicializar_reporte();
+  if (juego->reporte == NULL) {
+    free(juego->jugador);
+    free(juego->oponente);
+    return ERR_MEMORIA;
+  }
+
+  return NO_ERR;
 }
 
 /*
@@ -780,7 +849,7 @@ codigo_error_t registrar_disparo(vector_dinamico_coordenada_t *vector_de_disparo
       realloc(vector_de_disparos->elementos, nueva_cantidad_elementos * sizeof(coordenada_t));
 
   if (nuevos_disparos_realizados == NULL) {
-    return tirar_error(ERR_MEMORIA, "primer return de registrar_disparo_realizado");
+    return ERR_MEMORIA;
   }
 
   vector_de_disparos->elementos = nuevos_disparos_realizados;
@@ -805,7 +874,7 @@ codigo_error_t registrar_disparo_y_resultado(vector_dinamico_disparo_y_resultado
       realloc(vector_de_disparos_y_resultado->elementos, nueva_cantidad_elementos * sizeof(disparo_y_resultado_t));
 
   if (nuevos_disparos_realizados == NULL) {
-    return tirar_error(ERR_MEMORIA, "primer return de registrar_disparo_realizado");
+    return ERR_MEMORIA;
   }
 
   vector_de_disparos_y_resultado->elementos = nuevos_disparos_realizados;
@@ -853,7 +922,7 @@ codigo_error_t leer_coordenada_desde_entrada(coordenada_t *coordenada_leida) {
     ;
 
   if (elementos_obtenidos != 2) {
-    return tirar_error(ERR_FORMATO_ELEMENTOS, "primer return de lectura_coordenada_desde_entrada");
+    return ERR_FORMATO_ELEMENTOS;
   }
 
   coordenada_leida->fila -= OFFSET_COORD_INTERACCION_USUARIO;
@@ -1049,7 +1118,7 @@ codigo_error_t turno_jugador(juego_t *juego) {
   codigo_error_t error_registro =
       registrar_disparo_y_resultado(&juego->jugador->disparos_realizados, disparo, resultado_disparo);
   if (error_registro != NO_ERR) {
-    return tirar_error(error_registro, "primer return de turno_jugador");
+    return error_registro;
   }
 
   switch (resultado_disparo) {
@@ -1083,7 +1152,7 @@ codigo_error_t turno_oponente(juego_t *juego) {
   if (indice_barco_tocado != INDICE_NO_ENCONTRADO) {
     codigo_error_t error_registro = registrar_disparo(&juego->jugador->disparos_recibidos, disparo);
     if (error_registro != NO_ERR) {
-      return tirar_error(error_registro, "primer return de turno_oponente");
+      return error_registro;
     }
   }
   char resultado_disparo = jugador_recibe_disparo(juego->jugador, indice_barco_tocado);
@@ -1153,7 +1222,7 @@ codigo_error_t iniciar_juego(juego_t *juego) {
   }
 
   if (ultimo_error != NO_ERR) {
-    return tirar_error(ultimo_error, "primer return de iniciar_juego");
+    return ultimo_error;
   }
 
   return NO_ERR;
@@ -1199,7 +1268,7 @@ void mostrar_mensaje_final(juego_t *juego) {
 codigo_error_t crear_reporte(juego_t *juego, const char *ruta_archivo_reporte) {
   FILE *archivo_reporte = fopen(ruta_archivo_reporte, "w+");
   if (archivo_reporte == NULL) {
-    return tirar_error(ERR_ARCHIVO, "primer return de crear_reporte");
+    return ERR_ARCHIVO_REPORTE;
   }
 
   fprintf(archivo_reporte, FORMATO_PRINT_REPORTE, juego->reporte->balas_aliadas_acertadas,
@@ -1214,7 +1283,7 @@ codigo_error_t crear_reporte(juego_t *juego, const char *ruta_archivo_reporte) {
 
 int main(int argc, char *argv[]) {
   if (argc != CANT_ARGUMENTOS) {
-    return tirar_error(ERR_ARGS, "primer return de main");
+    return tirar_error(ERR_ARGS);
   }
 
   const char *RUTA_ARCHIVO_BARCOS = argv[INDICE_DE_ARG_ARCHIVO_BARCOS];
@@ -1225,12 +1294,15 @@ int main(int argc, char *argv[]) {
   codigo_error_t error_carga_de_barcos = cargar_archivo_barcos(RUTA_ARCHIVO_BARCOS, barcos_jugador);
 
   if (error_carga_de_barcos != NO_ERR) {
-    return tirar_error(error_carga_de_barcos, "segundo return de main");
+    return tirar_error(error_carga_de_barcos);
   }
 
   juego_t juego;
 
-  crear_juego(&juego, barcos_jugador);
+  codigo_error_t error_crear_juego = crear_juego(&juego, barcos_jugador);
+  if (error_crear_juego != NO_ERR) {
+    return tirar_error(error_crear_juego);
+  }
 
   for (int indice_barco_jugador_original = 0; indice_barco_jugador_original < CANT_BARCOS;
        indice_barco_jugador_original++) {
@@ -1240,7 +1312,7 @@ int main(int argc, char *argv[]) {
   codigo_error_t error_iniciar_juego = iniciar_juego(&juego);
   if (error_iniciar_juego != NO_ERR) {
     destruir_juego(&juego);
-    return tirar_error(error_iniciar_juego, "primer return de main");
+    return tirar_error(error_iniciar_juego);
   }
 
   mostrar_reporte_final(&juego);
@@ -1249,7 +1321,7 @@ int main(int argc, char *argv[]) {
   codigo_error_t error_creacion_reporte = crear_reporte(&juego, RUTA_ARCHIVO_REPORTE);
   if (error_creacion_reporte != NO_ERR) {
     destruir_juego(&juego);
-    return tirar_error(error_creacion_reporte, "tercer return de main");
+    return tirar_error(error_creacion_reporte);
   }
 
   destruir_juego(&juego);
